@@ -2,6 +2,7 @@ package conveyer
 
 import (
 	"context"
+	"fmt"
 	"sync"
 )
 
@@ -9,9 +10,11 @@ func (p *Pipeline) closeAllChannels() {
 	p.closeFn.Do(func() {
 		p.mu.Lock()
 		p.closed = true
-		for _, ch := range p.channels {
-			close(ch)
+
+		for _, channel := range p.channels {
+			close(channel)
 		}
+
 		p.mu.Unlock()
 	})
 }
@@ -24,26 +27,32 @@ func (p *Pipeline) Run(ctx context.Context) error {
 	tasksCopy := append([]task(nil), p.tasks...)
 	p.mu.RUnlock()
 
-	var wg sync.WaitGroup
+	var waitGroup sync.WaitGroup
+
 	errCh := make(chan error, len(tasksCopy))
 
-	for _, t := range tasksCopy {
-		wg.Add(1)
-		go func(fn task) {
-			defer wg.Done()
+	for _, currentTask := range tasksCopy {
+		waitGroup.Add(1)
+
+		runTask := func(fn task) {
+			defer waitGroup.Done()
+
 			if err := fn(runCtx); err != nil {
 				select {
 				case errCh <- err:
 				default:
 				}
+
 				cancel()
 			}
-		}(t)
+		}
+
+		go runTask(currentTask)
 	}
 
 	doneCh := make(chan struct{})
 	go func() {
-		wg.Wait()
+		waitGroup.Wait()
 		close(doneCh)
 	}()
 
@@ -51,13 +60,12 @@ func (p *Pipeline) Run(ctx context.Context) error {
 
 	select {
 	case <-ctx.Done():
-		cancel()
 	case err := <-errCh:
 		firstErr = err
-		cancel()
 	case <-doneCh:
 	}
 
+	cancel()
 	<-doneCh
 	p.closeAllChannels()
 
@@ -65,5 +73,9 @@ func (p *Pipeline) Run(ctx context.Context) error {
 		return firstErr
 	}
 
-	return ctx.Err()
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("context stopped: %w", err)
+	}
+
+	return nil
 }

@@ -2,7 +2,7 @@ package conveyer
 
 import "context"
 
-func (p *Pipeline) RegisterDecorator(fn DecoratorFunc, input string, output string) {
+func (p *Pipeline) RegisterDecorator(handler DecoratorFunc, input string, output string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
@@ -10,11 +10,11 @@ func (p *Pipeline) RegisterDecorator(fn DecoratorFunc, input string, output stri
 	outCh := p.ensureChan(output)
 
 	p.tasks = append(p.tasks, func(ctx context.Context) error {
-		return fn(ctx, inCh, outCh)
+		return handler(ctx, inCh, outCh)
 	})
 }
 
-func (p *Pipeline) RegisterMultiplexer(fn MultiplexerFunc, inputs []string, output string) {
+func (p *Pipeline) RegisterMultiplexer(handler MultiplexerFunc, inputs []string, output string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
@@ -26,11 +26,11 @@ func (p *Pipeline) RegisterMultiplexer(fn MultiplexerFunc, inputs []string, outp
 	outCh := p.ensureChan(output)
 
 	p.tasks = append(p.tasks, func(ctx context.Context) error {
-		return fn(ctx, inChs, outCh)
+		return handler(ctx, inChs, outCh)
 	})
 }
 
-func (p *Pipeline) RegisterSeparator(fn SeparatorFunc, input string, outputs []string) {
+func (p *Pipeline) RegisterSeparator(handler SeparatorFunc, input string, outputs []string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
@@ -42,6 +42,6 @@ func (p *Pipeline) RegisterSeparator(fn SeparatorFunc, input string, outputs []s
 	}
 
 	p.tasks = append(p.tasks, func(ctx context.Context) error {
-		return fn(ctx, inCh, outChs)
+		return handler(ctx, inCh, outChs)
 	})
 }
