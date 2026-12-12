@@ -2,7 +2,6 @@ package conveyer
 
 import (
 	"context"
-	"fmt"
 	"sync"
 )
 
@@ -69,13 +68,5 @@ func (p *Pipeline) Run(ctx context.Context) error {
 	<-doneCh
 	p.closeAllChannels()
 
-	if firstErr != nil {
-		return firstErr
-	}
-
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("context stopped: %w", err)
-	}
-
-	return nil
+	return firstErr
 }
