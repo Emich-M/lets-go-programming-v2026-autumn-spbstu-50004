@@ -9,7 +9,7 @@ var ErrPipelineClosed = errors.New("pipeline channels closed")
 
 func (p *Pipeline) Send(input string, data string) error {
 	p.mu.RLock()
-	ch, ok := p.channels[input]
+	channel, ok := p.channels[input]
 	closed := p.closed
 	p.mu.RUnlock()
 
@@ -24,9 +24,11 @@ func (p *Pipeline) Send(input string, data string) error {
 	p.mu.RLock()
 	if p.closed {
 		p.mu.RUnlock()
+
 		return ErrPipelineClosed
 	}
-	ch <- data
+
+	channel <- data
 	p.mu.RUnlock()
 
 	return nil
@@ -34,14 +36,14 @@ func (p *Pipeline) Send(input string, data string) error {
 
 func (p *Pipeline) Recv(output string) (string, error) {
 	p.mu.RLock()
-	ch, ok := p.channels[output]
+	channel, ok := p.channels[output]
 	p.mu.RUnlock()
 
 	if !ok {
 		return "", fmt.Errorf("%w: %s", ErrChanNotFound, output)
 	}
 
-	val, open := <-ch
+	val, open := <-channel
 	if !open {
 		return UndefinedValue, nil
 	}

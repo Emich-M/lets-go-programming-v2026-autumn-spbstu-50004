@@ -45,17 +45,21 @@ func New(size int) *Pipeline {
 
 	return &Pipeline{
 		size:     size,
+		mu:       sync.RWMutex{},
 		channels: make(map[string]chan string),
+		tasks:    nil,
+		closed:   false,
+		closeFn:  sync.Once{},
 	}
 }
 
-func (p *Pipeline) ensureChan(id string) chan string {
-	if ch, ok := p.channels[id]; ok {
-		return ch
+func (p *Pipeline) ensureChan(chanID string) chan string {
+	if channel, ok := p.channels[chanID]; ok {
+		return channel
 	}
 
-	ch := make(chan string, p.size)
-	p.channels[id] = ch
+	channel := make(chan string, p.size)
+	p.channels[chanID] = channel
 
-	return ch
+	return channel
 }
