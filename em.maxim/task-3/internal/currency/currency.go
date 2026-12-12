@@ -12,38 +12,39 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/encoding/ianaindex"
 )
 
-const dirPerm fsFileMode = 0o750
-
-const filePerm = 0o600
+const (
+	dirPerm  fsFileMode = 0o750
+	filePerm            = 0o600
+	floatBits           = 64
+)
 
 type fsFileMode = os.FileMode
 
 type valCurs struct {
-	Items []valuteNode `xml:"Valute"`
-}
-
-type valuteNode struct {
-	NumCode  string `xml:"NumCode"`
-	CharCode string `xml:"CharCode"`
-	Value    string `xml:"Value"`
+	Items []Rate `xml:"Valute"`
 }
 
 type Rate struct {
-	NumCode  int     `json:"num_code"`
-	CharCode string  `json:"char_code"`
-	Value    float64 `json:"value"`
+	NumCode  int     `xml:"NumCode" json:"num_code"`
+	CharCode string  `xml:"CharCode" json:"char_code"`
+	RawValue string  `xml:"Value" json:"-"`
+	Value    float64 `xml:"-" json:"value"`
 }
 
 func charsetReader(charset string, input io.Reader) (io.Reader, error) {
-	switch strings.ToLower(strings.TrimSpace(charset)) {
-	case "windows-1251", "cp1251":
-		return charmap.Windows1251.NewDecoder().Reader(input), nil
-	default:
+	enc, err := ianaindex.MIME.Encoding(charset)
+	if err != nil {
+		return nil, fmt.Errorf("resolve charset %q: %w", charset, err)
+	}
+
+	if enc == nil {
 		return input, nil
 	}
+
+	return enc.NewDecoder().Reader(input), nil
 }
 
 func ParseXML(data []byte) ([]Rate, error) {
@@ -58,31 +59,19 @@ func ParseXML(data []byte) ([]Rate, error) {
 
 	rates := make([]Rate, 0, len(feed.Items))
 
-	for _, entry := range feed.Items {
-		var numCode int
+	for i := range feed.Items {
+		item := feed.Items[i]
+		item.CharCode = strings.TrimSpace(item.CharCode)
 
-		rawNumCode := strings.TrimSpace(entry.NumCode)
-		if rawNumCode != "" {
-			parsedCode, err := strconv.Atoi(rawNumCode)
-			if err != nil {
-				return nil, fmt.Errorf("parse num code: %w", err)
-			}
+		prepared := strings.ReplaceAll(strings.TrimSpace(item.RawValue), ",", ".")
 
-			numCode = parsedCode
-		}
-
-		prepared := strings.ReplaceAll(strings.TrimSpace(entry.Value), ",", ".")
-
-		val, err := strconv.ParseFloat(prepared, 64)
+		val, err := strconv.ParseFloat(prepared, floatBits)
 		if err != nil {
 			return nil, fmt.Errorf("parse valute value: %w", err)
 		}
 
-		rates = append(rates, Rate{
-			NumCode:  numCode,
-			CharCode: strings.TrimSpace(entry.CharCode),
-			Value:    val,
-		})
+		item.Value = val
+		rates = append(rates, item)
 	}
 
 	sort.Slice(rates, func(i, j int) bool {
