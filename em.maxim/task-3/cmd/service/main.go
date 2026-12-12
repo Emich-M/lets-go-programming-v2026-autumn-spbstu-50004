@@ -8,8 +8,10 @@ import (
 	"em.maxim/task-3/internal/currency"
 )
 
+const defaultConfigPath = "config.yaml"
+
 func main() {
-	cfgPath := flag.String("config", "", "config path")
+	cfgPath := flag.String("config", defaultConfigPath, "config path")
 	flag.Parse()
 
 	if *cfgPath == "" {
