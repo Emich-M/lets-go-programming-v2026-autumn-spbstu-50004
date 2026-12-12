@@ -16,9 +16,11 @@ import (
 )
 
 const (
-	dirPerm  fsFileMode = 0o750
-	filePerm            = 0o600
-	floatBits           = 64
+	dirPerm fsFileMode = 0o750
+
+	filePerm = 0o600
+
+	floatBits = 64
 )
 
 type fsFileMode = os.FileMode
@@ -28,10 +30,10 @@ type valCurs struct {
 }
 
 type Rate struct {
-	NumCode  int     `xml:"NumCode" json:"num_code"`
-	CharCode string  `xml:"CharCode" json:"char_code"`
-	RawValue string  `xml:"Value" json:"-"`
-	Value    float64 `xml:"-" json:"value"`
+	NumCode  int     `json:"num_code"  xml:"NumCode"`
+	CharCode string  `json:"char_code" xml:"CharCode"`
+	RawValue string  `json:"-"         xml:"Value"`
+	Value    float64 `json:"value"     xml:"-"`
 }
 
 func charsetReader(charset string, input io.Reader) (io.Reader, error) {
