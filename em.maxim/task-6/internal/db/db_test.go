@@ -31,6 +31,7 @@ func TestGetNames(t *testing.T) {
 		}()
 
 		service := db.New(mockDB)
+
 		rows := sqlmock.NewRows([]string{"name"}).
 			AddRow("Alice").
 			AddRow("Bob")
@@ -54,6 +55,7 @@ func TestGetNames(t *testing.T) {
 		}()
 
 		service := db.New(mockDB)
+
 		mock.ExpectQuery(query).WillReturnError(errQuery)
 
 		names, err := service.GetNames()
@@ -73,6 +75,7 @@ func TestGetNames(t *testing.T) {
 		}()
 
 		service := db.New(mockDB)
+
 		rows := sqlmock.NewRows([]string{"name"}).AddRow(nil)
 
 		mock.ExpectQuery(query).WillReturnRows(rows)
@@ -94,6 +97,7 @@ func TestGetNames(t *testing.T) {
 		}()
 
 		service := db.New(mockDB)
+
 		rows := sqlmock.NewRows([]string{"name"}).
 			AddRow("Alice").
 			RowError(0, errRow)
