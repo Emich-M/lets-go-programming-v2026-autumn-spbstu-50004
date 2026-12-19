@@ -15,7 +15,7 @@ var (
 	errRow   = errors.New("row iteration failed")
 )
 
-func runDBQueryTests(t *testing.T, query string, call func(service db.Service) ([]string, error)) {
+func runDBQueryTests(t *testing.T, query string, call func(service db.DBService) ([]string, error)) {
 	t.Helper()
 
 	t.Run("success", func(t *testing.T) {
@@ -112,7 +112,7 @@ func runDBQueryTests(t *testing.T, query string, call func(service db.Service) (
 func TestGetNames(t *testing.T) {
 	t.Parallel()
 
-	runDBQueryTests(t, "SELECT name FROM users", func(service db.Service) ([]string, error) {
+	runDBQueryTests(t, "SELECT name FROM users", func(service db.DBService) ([]string, error) {
 		return service.GetNames()
 	})
 }
@@ -120,7 +120,7 @@ func TestGetNames(t *testing.T) {
 func TestGetUniqueNames(t *testing.T) {
 	t.Parallel()
 
-	runDBQueryTests(t, "SELECT DISTINCT name FROM users", func(service db.Service) ([]string, error) {
+	runDBQueryTests(t, "SELECT DISTINCT name FROM users", func(service db.DBService) ([]string, error) {
 		return service.GetUniqueNames()
 	})
 }
