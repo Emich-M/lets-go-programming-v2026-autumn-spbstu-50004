@@ -9,22 +9,20 @@ type Database interface {
 	Query(query string, args ...any) (*sql.Rows, error)
 }
 
-type Service struct {
-	database Database
+type DBService struct {
+	DB Database
 }
 
-func New(database Database) Service {
-	return Service{
-		database: database,
-	}
+func New(database Database) DBService {
+	return DBService{DB: database}
 }
 
-func (service Service) GetNames() ([]string, error) {
+func (service DBService) GetNames() ([]string, error) {
 	const query = "SELECT name FROM users"
 
-	rows, err := service.database.Query(query)
+	rows, err := service.DB.Query(query)
 	if err != nil {
-		return nil, fmt.Errorf("query users: %w", err)
+		return nil, fmt.Errorf("db query: %w", err)
 	}
 
 	defer func() {
@@ -34,49 +32,49 @@ func (service Service) GetNames() ([]string, error) {
 	var names []string
 
 	for rows.Next() {
-		var userName string
+		var name string
 
-		if err := rows.Scan(&userName); err != nil {
-			return nil, fmt.Errorf("scan user name: %w", err)
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("rows scanning: %w", err)
 		}
 
-		names = append(names, userName)
+		names = append(names, name)
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate rows: %w", err)
+		return nil, fmt.Errorf("rows error: %w", err)
 	}
 
 	return names, nil
 }
 
-func (service Service) GetUniqueNames() ([]string, error) {
+func (service DBService) GetUniqueNames() ([]string, error) {
 	const query = "SELECT DISTINCT name FROM users"
 
-	rows, err := service.database.Query(query)
+	rows, err := service.DB.Query(query)
 	if err != nil {
-		return nil, fmt.Errorf("query unique users: %w", err)
+		return nil, fmt.Errorf("db query: %w", err)
 	}
 
 	defer func() {
 		_ = rows.Close()
 	}()
 
-	var names []string
+	var values []string
 
 	for rows.Next() {
-		var userName string
+		var value string
 
-		if err := rows.Scan(&userName); err != nil {
-			return nil, fmt.Errorf("scan unique user name: %w", err)
+		if err := rows.Scan(&value); err != nil {
+			return nil, fmt.Errorf("rows scanning: %w", err)
 		}
 
-		names = append(names, userName)
+		values = append(values, value)
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate unique rows: %w", err)
+		return nil, fmt.Errorf("rows error: %w", err)
 	}
 
-	return names, nil
+	return values, nil
 }
