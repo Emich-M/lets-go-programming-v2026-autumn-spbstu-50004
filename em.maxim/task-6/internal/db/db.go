@@ -13,21 +13,18 @@ type DBService struct {
 	DB Database
 }
 
-func New(database Database) DBService {
-	return DBService{DB: database}
+func New(db Database) DBService {
+	return DBService{DB: db}
 }
 
 func (service DBService) GetNames() ([]string, error) {
-	const query = "SELECT name FROM users"
+	query := "SELECT name FROM users"
 
 	rows, err := service.DB.Query(query)
 	if err != nil {
 		return nil, fmt.Errorf("db query: %w", err)
 	}
-
-	defer func() {
-		_ = rows.Close()
-	}()
+	defer rows.Close()
 
 	var names []string
 
@@ -49,16 +46,13 @@ func (service DBService) GetNames() ([]string, error) {
 }
 
 func (service DBService) GetUniqueNames() ([]string, error) {
-	const query = "SELECT DISTINCT name FROM users"
+	query := "SELECT DISTINCT name FROM users"
 
 	rows, err := service.DB.Query(query)
 	if err != nil {
 		return nil, fmt.Errorf("db query: %w", err)
 	}
-
-	defer func() {
-		_ = rows.Close()
-	}()
+	defer rows.Close()
 
 	var values []string
 

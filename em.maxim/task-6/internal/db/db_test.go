@@ -10,84 +10,85 @@ import (
 	"em.maxim/task-6/internal/db"
 )
 
-var (
-	errSelectExecution = errors.New("select execution error")
-	errCursorReading   = errors.New("cursor reading error")
-)
+var errTest = errors.New("test error")
 
-type dbTestRow struct {
-	testName    string
-	rowsData    []any
+type dbTestCase struct {
+	name        string
+	rows        *sqlmock.Rows
 	queryErr    error
-	rowErr      error
-	expectError bool
-	expected    []string
+	want        []string
+	wantErr     error
+	wantErrText string
 }
 
-func runDBTests(t *testing.T, query string, getMethod func(service db.DBService) ([]string, error)) {
-	t.Helper()
-
-	testTable := []dbTestRow{
+func newDBTestCases() []dbTestCase {
+	return []dbTestCase{
 		{
-			testName: "valid_rows",
-			rowsData: []any{"Sofia", "Artem"},
-			expected: []string{"Sofia", "Artem"},
+			name: "success",
+			rows: sqlmock.NewRows([]string{"name"}).AddRow("Alice").AddRow("Bob"),
+			want: []string{"Alice", "Bob"},
 		},
 		{
-			testName:    "select_error",
-			queryErr:    errSelectExecution,
-			expectError: true,
+			name: "empty_result",
+			rows: sqlmock.NewRows([]string{"name"}),
+			want: nil,
 		},
 		{
-			testName:    "scan_error",
-			rowsData:    []any{nil},
-			expectError: true,
+			name:        "query_error",
+			queryErr:    errTest,
+			wantErr:     errTest,
+			wantErrText: "db query",
 		},
 		{
-			testName:    "cursor_error",
-			rowsData:    []any{"Sofia"},
-			rowErr:      errCursorReading,
-			expectError: true,
+			name:        "scan_error",
+			rows:        sqlmock.NewRows([]string{"name"}).AddRow(nil),
+			wantErrText: "rows scanning",
+		},
+		{
+			name: "rows_error",
+			rows: sqlmock.NewRows([]string{"name"}).AddRow("Alice").AddRow("Bob").
+				RowError(1, errTest),
+			wantErr:     errTest,
+			wantErrText: "rows error",
 		},
 	}
+}
 
-	for _, testRow := range testTable {
-		t.Run(testRow.testName, func(subT *testing.T) {
-			subT.Parallel()
+func runDBCases(t *testing.T, query string, call func(db.DBService) ([]string, error)) {
+	t.Helper()
 
-			mockDB, dbMock, errOpen := sqlmock.New()
-			require.NoError(subT, errOpen)
+	for _, tc := range newDBTestCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			mockDB, mock, err := sqlmock.New()
+			require.NoError(t, err)
 
 			defer func() {
 				_ = mockDB.Close()
 			}()
 
-			expectedQuery := dbMock.ExpectQuery(query)
-			if testRow.queryErr != nil {
-				expectedQuery.WillReturnError(testRow.queryErr)
+			exp := mock.ExpectQuery(query)
+			if tc.queryErr != nil {
+				exp.WillReturnError(tc.queryErr)
 			} else {
-				mockRows := sqlmock.NewRows([]string{"name"})
-				for _, item := range testRow.rowsData {
-					mockRows.AddRow(item)
-				}
-
-				if testRow.rowErr != nil {
-					mockRows.RowError(0, testRow.rowErr)
-				}
-
-				expectedQuery.WillReturnRows(mockRows)
+				exp.WillReturnRows(tc.rows)
 			}
 
-			actual, errCall := getMethod(db.New(mockDB))
-			if testRow.expectError {
-				require.Error(subT, errCall)
-				require.Nil(subT, actual)
+			got, err := call(db.New(mockDB))
+			if tc.wantErrText == "" {
+				require.NoError(t, err)
+				require.Equal(t, tc.want, got)
 			} else {
-				require.NoError(subT, errCall)
-				require.Equal(subT, testRow.expected, actual)
+				require.ErrorContains(t, err, tc.wantErrText)
+				require.Nil(t, got)
+
+				if tc.wantErr != nil {
+					require.ErrorIs(t, err, tc.wantErr)
+				}
 			}
 
-			require.NoError(subT, dbMock.ExpectationsWereMet())
+			require.NoError(t, mock.ExpectationsWereMet())
 		})
 	}
 }
@@ -95,15 +96,11 @@ func runDBTests(t *testing.T, query string, getMethod func(service db.DBService)
 func TestGetNames(t *testing.T) {
 	t.Parallel()
 
-	runDBTests(t, "SELECT name FROM users", func(service db.DBService) ([]string, error) {
-		return service.GetNames()
-	})
+	runDBCases(t, "SELECT name FROM users", db.DBService.GetNames)
 }
 
 func TestGetUniqueNames(t *testing.T) {
 	t.Parallel()
 
-	runDBTests(t, "SELECT DISTINCT name FROM users", func(service db.DBService) ([]string, error) {
-		return service.GetUniqueNames()
-	})
+	runDBCases(t, "SELECT DISTINCT name FROM users", db.DBService.GetUniqueNames)
 }

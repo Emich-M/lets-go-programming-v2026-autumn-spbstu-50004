@@ -11,31 +11,40 @@ type WiFiHandle interface {
 	Interfaces() ([]*wifi.Interface, error)
 }
 
-type Service struct {
-	handle WiFiHandle
+type WiFiService struct {
+	WiFi WiFiHandle
 }
 
-func New(handle WiFiHandle) Service {
-	return Service{
-		handle: handle,
-	}
+func New(wifi WiFiHandle) WiFiService {
+	return WiFiService{WiFi: wifi}
 }
 
-func (service Service) GetAddresses() ([]net.HardwareAddr, error) {
-	interfaces, err := service.handle.Interfaces()
+func (service WiFiService) GetAddresses() ([]net.HardwareAddr, error) {
+	interfaces, err := service.WiFi.Interfaces()
 	if err != nil {
-		return nil, fmt.Errorf("get interfaces: %w", err)
+		return nil, fmt.Errorf("getting interfaces: %w", err)
 	}
 
-	addresses := make([]net.HardwareAddr, 0, len(interfaces))
+	addrs := make([]net.HardwareAddr, 0, len(interfaces))
 
 	for _, iface := range interfaces {
-		if iface == nil || len(iface.HardwareAddr) == 0 {
-			continue
-		}
-
-		addresses = append(addresses, iface.HardwareAddr)
+		addrs = append(addrs, iface.HardwareAddr)
 	}
 
-	return addresses, nil
+	return addrs, nil
+}
+
+func (service WiFiService) GetNames() ([]string, error) {
+	interfaces, err := service.WiFi.Interfaces()
+	if err != nil {
+		return nil, fmt.Errorf("getting interfaces: %w", err)
+	}
+
+	names := make([]string, 0, len(interfaces))
+
+	for _, iface := range interfaces {
+		names = append(names, iface.Name)
+	}
+
+	return names, nil
 }
