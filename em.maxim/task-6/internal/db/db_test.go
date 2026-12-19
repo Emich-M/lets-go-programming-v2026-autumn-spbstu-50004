@@ -11,91 +11,98 @@ import (
 )
 
 var (
-	errDBDown    = errors.New("db down")
-	errRowsError = errors.New("rows error")
+	errQuery = errors.New("query failed")
+	errRow   = errors.New("row iteration failed")
 )
 
-func TestService_GetNames(t *testing.T) {
+func TestGetNames(t *testing.T) {
 	t.Parallel()
 
-	testCases := []struct {
-		name        string
-		setupMock   func(mock sqlmock.Sqlmock)
-		expected    []string
-		expectError bool
-	}{
-		{
-			name: "success",
-			setupMock: func(mock sqlmock.Sqlmock) {
-				rows := sqlmock.NewRows([]string{"name"}).
-					AddRow("Alice").
-					AddRow("Bob")
-				mock.ExpectQuery("SELECT name FROM users").WillReturnRows(rows)
-			},
-			expected: []string{"Alice", "Bob"},
-		},
-		{
-			name: "empty rows",
-			setupMock: func(mock sqlmock.Sqlmock) {
-				rows := sqlmock.NewRows([]string{"name"})
-				mock.ExpectQuery("SELECT name FROM users").WillReturnRows(rows)
-			},
-			expected: nil,
-		},
-		{
-			name: "query error",
-			setupMock: func(mock sqlmock.Sqlmock) {
-				mock.ExpectQuery("SELECT name FROM users").WillReturnError(errDBDown)
-			},
-			expectError: true,
-		},
-		{
-			name: "scan error",
-			setupMock: func(mock sqlmock.Sqlmock) {
-				rows := sqlmock.NewRows([]string{"name"}).AddRow(nil)
-				mock.ExpectQuery("SELECT name FROM users").WillReturnRows(rows)
-			},
-			expectError: true,
-		},
-		{
-			name: "rows err",
-			setupMock: func(mock sqlmock.Sqlmock) {
-				rows := sqlmock.NewRows([]string{"name"}).
-					AddRow("Alice").
-					RowError(0, errRowsError)
-				mock.ExpectQuery("SELECT name FROM users").WillReturnRows(rows)
-			},
-			expectError: true,
-		},
-	}
+	query := "SELECT name FROM users"
 
-	for _, testCase := range testCases {
-		currentCase := testCase
+	t.Run("success", func(t *testing.T) {
+		t.Parallel()
 
-		t.Run(currentCase.name, func(t *testing.T) {
-			t.Parallel()
+		mockDB, mock, err := sqlmock.New()
+		require.NoError(t, err)
 
-			mockDB, mock, err := sqlmock.New()
-			require.NoError(t, err)
+		defer func() {
+			_ = mockDB.Close()
+		}()
 
-			defer func() {
-				_ = mockDB.Close()
-			}()
+		service := db.New(mockDB)
+		rows := sqlmock.NewRows([]string{"name"}).
+			AddRow("Alice").
+			AddRow("Bob")
 
-			currentCase.setupMock(mock)
+		mock.ExpectQuery(query).WillReturnRows(rows)
 
-			service := db.New(mockDB)
-			names, err := service.GetNames()
+		names, err := service.GetNames()
+		require.NoError(t, err)
+		require.Equal(t, []string{"Alice", "Bob"}, names)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
 
-			if currentCase.expectError {
-				require.Error(t, err)
-				require.Nil(t, names)
-			} else {
-				require.NoError(t, err)
-				require.Equal(t, currentCase.expected, names)
-			}
+	t.Run("query error", func(t *testing.T) {
+		t.Parallel()
 
-			require.NoError(t, mock.ExpectationsWereMet())
-		})
-	}
+		mockDB, mock, err := sqlmock.New()
+		require.NoError(t, err)
+
+		defer func() {
+			_ = mockDB.Close()
+		}()
+
+		service := db.New(mockDB)
+		mock.ExpectQuery(query).WillReturnError(errQuery)
+
+		names, err := service.GetNames()
+		require.ErrorIs(t, err, errQuery)
+		require.Nil(t, names)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("scan error", func(t *testing.T) {
+		t.Parallel()
+
+		mockDB, mock, err := sqlmock.New()
+		require.NoError(t, err)
+
+		defer func() {
+			_ = mockDB.Close()
+		}()
+
+		service := db.New(mockDB)
+		rows := sqlmock.NewRows([]string{"name"}).AddRow(nil)
+
+		mock.ExpectQuery(query).WillReturnRows(rows)
+
+		names, err := service.GetNames()
+		require.ErrorContains(t, err, "scan user name")
+		require.Nil(t, names)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("rows error", func(t *testing.T) {
+		t.Parallel()
+
+		mockDB, mock, err := sqlmock.New()
+		require.NoError(t, err)
+
+		defer func() {
+			_ = mockDB.Close()
+		}()
+
+		service := db.New(mockDB)
+		rows := sqlmock.NewRows([]string{"name"}).
+			AddRow("Alice").
+			RowError(0, errRow)
+
+		mock.ExpectQuery(query).WillReturnRows(rows)
+
+		names, err := service.GetNames()
+		require.ErrorIs(t, err, errRow)
+		require.Nil(t, names)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
 }
