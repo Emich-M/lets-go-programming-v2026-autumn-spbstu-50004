@@ -10,6 +10,11 @@ import (
 	"em.maxim/task-6/internal/db"
 )
 
+var (
+	errDBDown    = errors.New("db down")
+	errRowsError = errors.New("rows error")
+)
+
 func TestService_GetNames(t *testing.T) {
 	t.Parallel()
 
@@ -40,7 +45,7 @@ func TestService_GetNames(t *testing.T) {
 		{
 			name: "query error",
 			setupMock: func(mock sqlmock.Sqlmock) {
-				mock.ExpectQuery("SELECT name FROM users").WillReturnError(errors.New("db down"))
+				mock.ExpectQuery("SELECT name FROM users").WillReturnError(errDBDown)
 			},
 			expectError: true,
 		},
@@ -57,7 +62,7 @@ func TestService_GetNames(t *testing.T) {
 			setupMock: func(mock sqlmock.Sqlmock) {
 				rows := sqlmock.NewRows([]string{"name"}).
 					AddRow("Alice").
-					RowError(0, errors.New("rows error"))
+					RowError(0, errRowsError)
 				mock.ExpectQuery("SELECT name FROM users").WillReturnRows(rows)
 			},
 			expectError: true,
@@ -72,6 +77,7 @@ func TestService_GetNames(t *testing.T) {
 
 			mockDB, mock, err := sqlmock.New()
 			require.NoError(t, err)
+
 			defer func() {
 				_ = mockDB.Close()
 			}()

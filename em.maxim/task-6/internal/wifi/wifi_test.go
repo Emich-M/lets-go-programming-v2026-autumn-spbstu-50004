@@ -11,6 +11,8 @@ import (
 	wifiPkg "em.maxim/task-6/internal/wifi"
 )
 
+var errWiFiUnavailable = errors.New("wifi unavailable")
+
 func TestService_GetAddresses(t *testing.T) {
 	t.Parallel()
 
@@ -43,7 +45,7 @@ func TestService_GetAddresses(t *testing.T) {
 		},
 		{
 			name:        "interfaces error",
-			mockErr:     errors.New("wifi unavailable"),
+			mockErr:     errWiFiUnavailable,
 			expectError: true,
 		},
 	}
