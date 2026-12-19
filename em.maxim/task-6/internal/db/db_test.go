@@ -15,10 +15,8 @@ var (
 	errRow   = errors.New("row iteration failed")
 )
 
-func TestGetNames(t *testing.T) {
-	t.Parallel()
-
-	query := "SELECT name FROM users"
+func runDBQueryTests(t *testing.T, query string, call func(service db.Service) ([]string, error)) {
+	t.Helper()
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
@@ -38,7 +36,7 @@ func TestGetNames(t *testing.T) {
 
 		mock.ExpectQuery(query).WillReturnRows(rows)
 
-		names, err := service.GetNames()
+		names, err := call(service)
 		require.NoError(t, err)
 		require.Equal(t, []string{"Alice", "Bob"}, names)
 		require.NoError(t, mock.ExpectationsWereMet())
@@ -58,7 +56,7 @@ func TestGetNames(t *testing.T) {
 
 		mock.ExpectQuery(query).WillReturnError(errQuery)
 
-		names, err := service.GetNames()
+		names, err := call(service)
 		require.ErrorIs(t, err, errQuery)
 		require.Nil(t, names)
 		require.NoError(t, mock.ExpectationsWereMet())
@@ -80,8 +78,8 @@ func TestGetNames(t *testing.T) {
 
 		mock.ExpectQuery(query).WillReturnRows(rows)
 
-		names, err := service.GetNames()
-		require.ErrorContains(t, err, "scan user name")
+		names, err := call(service)
+		require.Error(t, err)
 		require.Nil(t, names)
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -104,9 +102,25 @@ func TestGetNames(t *testing.T) {
 
 		mock.ExpectQuery(query).WillReturnRows(rows)
 
-		names, err := service.GetNames()
+		names, err := call(service)
 		require.ErrorIs(t, err, errRow)
 		require.Nil(t, names)
 		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestGetNames(t *testing.T) {
+	t.Parallel()
+
+	runDBQueryTests(t, "SELECT name FROM users", func(service db.Service) ([]string, error) {
+		return service.GetNames()
+	})
+}
+
+func TestGetUniqueNames(t *testing.T) {
+	t.Parallel()
+
+	runDBQueryTests(t, "SELECT DISTINCT name FROM users", func(service db.Service) ([]string, error) {
+		return service.GetUniqueNames()
 	})
 }

@@ -49,3 +49,34 @@ func (service Service) GetNames() ([]string, error) {
 
 	return names, nil
 }
+
+func (service Service) GetUniqueNames() ([]string, error) {
+	const query = "SELECT DISTINCT name FROM users"
+
+	rows, err := service.database.Query(query)
+	if err != nil {
+		return nil, fmt.Errorf("query unique users: %w", err)
+	}
+
+	defer func() {
+		_ = rows.Close()
+	}()
+
+	var names []string
+
+	for rows.Next() {
+		var userName string
+
+		if err := rows.Scan(&userName); err != nil {
+			return nil, fmt.Errorf("scan unique user name: %w", err)
+		}
+
+		names = append(names, userName)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate unique rows: %w", err)
+	}
+
+	return names, nil
+}
