@@ -13,7 +13,10 @@ import (
 	internalwifi "em.maxim/task-6/internal/wifi"
 )
 
-var errWiFi = errors.New("wifi error")
+var (
+	errWiFi                     = errors.New("wifi error")
+	errUnexpectedInterfacesType = errors.New("unexpected interfaces type")
+)
 
 type wifiMockHandle struct {
 	mock.Mock
@@ -23,10 +26,12 @@ func (m *wifiMockHandle) Interfaces() ([]*wifi.Interface, error) {
 	args := m.Called()
 
 	var ifaces []*wifi.Interface
-	if raw := args.Get(0); raw != nil {
+
+	raw := args.Get(0)
+	if raw != nil {
 		typed, ok := raw.([]*wifi.Interface)
 		if !ok {
-			return nil, fmt.Errorf("unexpected interfaces type: %T", raw)
+			return nil, fmt.Errorf("%w: %T", errUnexpectedInterfacesType, raw)
 		}
 
 		ifaces = typed
@@ -72,6 +77,7 @@ func assertWiFiResult[T any](
 		}
 
 		var zero T
+
 		require.Equal(t, zero, got)
 
 		m.AssertExpectations(t)
